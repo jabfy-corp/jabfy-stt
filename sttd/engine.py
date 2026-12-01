@@ -2,6 +2,7 @@
 
 faster-whisper is the decided engine (ADR-0008). The class is behind a
 protocol so another backend (Kyutai, Parakeet) can be swapped in later.
+Input is raw int16 mono PCM at 16 kHz (sttd.capture.SAMPLE_RATE).
 """
 
 import time
@@ -18,7 +19,8 @@ class Transcript:
 
 
 class SttEngine(Protocol):
-    def transcribe(self, pcm: bytes, sample_rate: int = 16000) -> Transcript: ...
+    def warmup(self) -> None: ...
+    def transcribe(self, pcm: bytes) -> Transcript: ...
 
 
 class FasterWhisperEngine:
@@ -30,6 +32,11 @@ class FasterWhisperEngine:
         self.compute_type = compute_type
         self._model = None
 
+    def warmup(self) -> None:
+        """Load the model eagerly so the first utterance doesn't pay the
+        load time (would otherwise inflate t_stt)."""
+        self._get_model()
+
     def _get_model(self):
         if self._model is None:
             from faster_whisper import WhisperModel
@@ -39,7 +46,9 @@ class FasterWhisperEngine:
             )
         return self._model
 
-    def transcribe(self, pcm: bytes, sample_rate: int = 16000) -> Transcript:
+    def transcribe(self, pcm: bytes) -> Transcript:
+        if not pcm:
+            return Transcript(text="", stt_ms=0.0)
         audio = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
         t0 = time.perf_counter()
         segments, _info = self._get_model().transcribe(

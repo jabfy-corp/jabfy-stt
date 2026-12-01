@@ -16,8 +16,6 @@ import unicodedata
 import wave
 from pathlib import Path
 
-import numpy as np
-
 DATA_DIR = Path(__file__).resolve().parent.parent / "tests" / "data"
 
 
@@ -29,7 +27,8 @@ def normalize(text: str) -> str:
 
 def wav_to_pcm(path: Path) -> bytes:
     with wave.open(str(path), "rb") as wf:
-        assert wf.getnchannels() == 1 and wf.getsampwidth() == 2
+        if wf.getnchannels() != 1 or wf.getsampwidth() != 2:
+            raise ValueError(f"{path}: expected mono 16-bit WAV")
         return wf.readframes(wf.getnframes())
 
 

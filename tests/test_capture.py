@@ -42,14 +42,21 @@ def test_speech_start_and_end():
     assert len(pcm) > 0
 
 
+def test_trailing_silence_trimmed():
+    det = make_detector()  # silence_ms=192 -> 3 quiet chunks
+    det.process(tone_chunk())
+    det.process(tone_chunk())
+    for _ in range(3):
+        det.process(silence_chunk())
+    pcm = det.take_utterance()
+    assert len(pcm) == 2 * 2048  # only the 2 speech chunks, silence dropped
+
+
 def test_max_utterance_caps():
     det = make_detector()
-    det.max_utterance_s = 0.2  # ~3 chunks of 64ms at 16kHz
-    det.process(tone_chunk())
-    events = []
-    for _ in range(10):
-        events += det.process(tone_chunk())
-    assert "end" in events
+    det.max_utterance_s = 0.128  # exactly 2 chunks of 64ms
+    assert det.process(tone_chunk()) == ["start"]
+    assert det.process(tone_chunk()) == ["end"]
 
 
 def test_pcm_to_wav_header():

@@ -2,8 +2,11 @@
 
 import threading
 
+MAX_MESSAGES = 100  # cap so a long-running daemon doesn't grow forever
+
 _lock = threading.Lock()
 _state = {"status": "idle", "messages": []}
+_counter = 0
 
 
 def set_status(status: str) -> None:
@@ -12,8 +15,11 @@ def set_status(status: str) -> None:
 
 
 def add_message(role: str, text: str) -> None:
+    global _counter
     with _lock:
-        _state["messages"].append({"role": role, "text": text})
+        _counter += 1
+        _state["messages"].append({"id": _counter, "role": role, "text": text})
+        del _state["messages"][:-MAX_MESSAGES]
 
 
 def snapshot() -> dict:

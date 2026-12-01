@@ -12,7 +12,7 @@ Every contribution must be tied to an existing issue. If no issue exists for you
 
 Available repo prefixes: `core`, `stt`, `tts`, `voice`, `guard`, `proto`, `mobile`, `desktop`, `web`
 
-Example: `tts-1-wiki-documentation`
+Example: `tts-1-wiki-documentation`, `stt-6-listener-daemon`
 
 Always open an issue before creating a branch.
 

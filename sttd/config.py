@@ -18,8 +18,7 @@ def _bool(name: str, default: bool) -> bool:
 
 @dataclass
 class Config:
-    # Audio capture
-    sample_rate: int = field(default_factory=lambda: _int("JABFY_STT_SAMPLE_RATE", 16000))
+    # Audio capture (sample rate is fixed at 16 kHz — faster-whisper's input)
     chunk_ms: int = field(default_factory=lambda: _int("JABFY_STT_CHUNK_MS", 64))
     silence_threshold: int = field(default_factory=lambda: _int("JABFY_STT_SILENCE_THRESHOLD", 500))
     silence_ms: int = field(default_factory=lambda: _int("JABFY_STT_SILENCE_MS", 1500))
@@ -33,6 +32,7 @@ class Config:
 
     # Emitters
     stdout_events: bool = field(default_factory=lambda: _bool("JABFY_STT_STDOUT_EVENTS", True))
+    core_enabled: bool = field(default_factory=lambda: _bool("JABFY_STT_CORE_ENABLED", False))
     core_url: str = field(default_factory=lambda: os.getenv("JABFY_STT_CORE_URL", "http://localhost:8000"))
     core_path: str = field(default_factory=lambda: os.getenv("JABFY_STT_CORE_PATH", "/act"))
     core_model: str = field(default_factory=lambda: os.getenv("JABFY_STT_CORE_MODEL", "llama3.2"))

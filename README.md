@@ -12,13 +12,13 @@ Scope: **listener only**. Reasoning lives in jabfy-core, voice output in jabfy-t
 microphone
     │
     ▼
-capture.py      — sounddevice stream + UtteranceDetector (speech/silence boundaries)
+sttd/capture.py — capture thread + UtteranceDetector (speech/silence boundaries)
     │
     ▼
-engine.py       — faster-whisper transcription (local, CPU/int8)
+sttd/engine.py  — faster-whisper transcription (local, CPU/int8)
     │
     ▼
-events.py       — speech_start · transcript · speech_end (+ correlation_id)
+sttd/events.py  — speech_start · transcript · speech_end (+ correlation_id)
     │
     ├──► stdout JSONL   — pipeable event stream
     └──► jabfy-core     — POST /act {model, prompt, device_state}
@@ -45,7 +45,7 @@ pip install -r requirements.txt
 python -m sttd
 ```
 
-The daemon listens continuously. Every utterance produces a `speech_start` / `transcript` / `speech_end` event sequence on stdout (JSONL) and posts the transcript to jabfy-core.
+The daemon listens continuously — audio capture runs on a dedicated thread so transcription and Core calls never starve the microphone. Every utterance produces a `speech_start` / `transcript` / `speech_end` event sequence on stdout (JSONL). Set `JABFY_STT_CORE_ENABLED=true` to also post transcripts to jabfy-core.
 
 ### Monitoring UI (optional)
 
@@ -64,12 +64,12 @@ Serves `GET /` and `GET /state` on `127.0.0.1:5000` (the documented "Suivi de la
 | `JABFY_STT_MODEL` | `base` | Whisper size — `base` or `small` pending the WER measurement (ADR-0008) |
 | `JABFY_STT_LANGUAGE` | `fr` | Forced transcription language |
 | `JABFY_STT_DEVICE` / `JABFY_STT_COMPUTE_TYPE` | `cpu` / `int8` | Inference backend |
-| `JABFY_STT_SAMPLE_RATE` | `16000` | Capture rate (Hz) |
 | `JABFY_STT_SILENCE_THRESHOLD` | `500` | RMS level that counts as speech |
 | `JABFY_STT_SILENCE_MS` | `1500` | Quiet time that ends an utterance |
 | `JABFY_STT_MAX_UTTERANCE_S` | `30` | Hard cap per utterance |
 | `JABFY_STT_STDOUT_EVENTS` | `true` | Emit JSONL events on stdout |
-| `JABFY_STT_CORE_URL` | `http://localhost:8000` | jabfy-core base URL |
+| `JABFY_STT_CORE_ENABLED` | `false` | POST transcripts to jabfy-core |
+| `JABFY_STT_CORE_URL` | `http://localhost:8000` | jabfy-core base URL (HTTP; use HTTPS on a network) |
 | `JABFY_STT_CORE_PATH` | `/act` | Core endpoint receiving transcripts |
 | `JABFY_STT_CORE_MODEL` | `llama3.2` | Model name sent in Core's ActionRequest |
 | `JABFY_STT_HTTP_ENABLED` | `false` | Enable the monitoring UI |
@@ -106,7 +106,7 @@ python scripts/wer.py --model small
 | File | Role |
 |---|---|
 | `sttd/daemon.py` | Listener loop tying capture → engine → emitters |
-| `sttd/capture.py` | `UtteranceDetector` (pure logic) + `SoundDeviceCapture` |
+| `sttd/capture.py` | `UtteranceDetector` (pure logic) + `SoundDeviceCapture` + `CaptureThread` |
 | `sttd/engine.py` | `SttEngine` protocol + `FasterWhisperEngine` |
 | `sttd/events.py` | Event schema + correlation ids |
 | `sttd/emit.py` | JSONL stdout + Core HTTP emitters |

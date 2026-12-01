@@ -12,6 +12,7 @@ def test_defaults():
         assert cfg.compute_type == "int8"
         assert cfg.core_path == "/act"
         assert cfg.stdout_events is True
+        assert cfg.core_enabled is False
 
 
 def test_env_overrides():
