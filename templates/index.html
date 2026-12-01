@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>jabfy-voice</title>
+  <title>jabfy-stt</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -44,8 +44,7 @@
     }
 
     header .dot.listening { background: #f472b6; animation: pulse 1s infinite; }
-    header .dot.thinking  { background: #facc15; animation: pulse 0.6s infinite; }
-    header .dot.speaking  { background: #60a5fa; animation: pulse 0.8s infinite; }
+    header .dot.transcribing { background: #facc15; animation: pulse 0.6s infinite; }
 
     @keyframes pulse {
       0%, 100% { opacity: 1; }
@@ -92,14 +91,6 @@
       background: #5b21b6;
       color: #ede9fe;
       border-bottom-right-radius: 4px;
-    }
-
-    .msg.assistant {
-      align-self: flex-start;
-      background: #1e1e2e;
-      color: #e8e8f0;
-      border: 1px solid #2a2a3e;
-      border-bottom-left-radius: 4px;
     }
 
     .msg .label {
@@ -155,7 +146,7 @@
 
   <header>
     <div class="dot" id="dot"></div>
-    <h1>jabfy-voice</h1>
+    <h1>jabfy-stt</h1>
     <span id="status-label">idle</span>
   </header>
 
@@ -175,30 +166,29 @@
     const statusText = document.getElementById('status-text');
     const wave = document.getElementById('wave');
 
-    let lastCount = 0;
+    let lastId = 0;
 
     const statusMessages = {
-      idle:      'En attente...',
-      listening: 'Écoute en cours...',
-      thinking:  'Traitement en cours...',
-      speaking:  'Réponse en cours...',
+      idle:         'En attente...',
+      listening:    'Écoute en cours...',
+      transcribing: 'Transcription en cours...',
     };
 
     function renderMessages(messages) {
-      if (messages.length === lastCount) return;
-      const newMsgs = messages.slice(lastCount);
-      newMsgs.forEach(m => {
+      messages.filter(m => m.id > lastId).forEach(m => {
         const div = document.createElement('div');
         div.className = `msg ${m.role}`;
-        div.innerHTML = `<div class="label">${m.role === 'user' ? 'Vous' : 'Assistant'}</div>${escapeHtml(m.text)}`;
+        const label = document.createElement('div');
+        label.className = 'label';
+        label.textContent = 'Vous';
+        const text = document.createElement('span');
+        text.textContent = m.text;
+        div.appendChild(label);
+        div.appendChild(text);
         chat.appendChild(div);
+        lastId = m.id;
       });
-      lastCount = messages.length;
       chat.scrollTop = chat.scrollHeight;
-    }
-
-    function escapeHtml(s) {
-      return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     }
 
     async function poll() {

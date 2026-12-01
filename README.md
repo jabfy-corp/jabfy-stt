@@ -1,171 +1,126 @@
-# jabfy-voice
+# jabfy-stt
 
-Voice input package for Jabfy. Handles microphone capture, speech-to-text transcription via Whisper, LLM responses via Ollama, and text-to-speech output via pyttsx3.
+Speech-to-text listener for Jabfy. Captures the microphone, detects utterance boundaries, transcribes French speech locally with faster-whisper (ADR-0008), and emits text events to jabfy-core.
 
----
-
-## Features
-
-- Real-time microphone capture with automatic silence detection
-- Local speech-to-text transcription using `faster-whisper`
-- Conversational AI responses via Ollama (`llama3.2` by default)
-- Text-to-speech voice output using `pyttsx3`
-- Fully offline — no internet connection required after installation
+Scope: **listener only**. Reasoning lives in jabfy-core, voice output in jabfy-tts.
 
 ---
 
-## Architecture
+## Pipeline
 
 ```
-Microphone
+microphone
     │
     ▼
-mic.py          — records audio until silence is detected
+sttd/capture.py — capture thread + UtteranceDetector (speech/silence boundaries)
     │
     ▼
-stt.py          — transcribes audio bytes to text (faster-whisper)
+sttd/engine.py  — faster-whisper transcription (local, CPU/int8)
     │
     ▼
-llm.py          — sends text to Ollama, returns LLM response
+sttd/events.py  — speech_start · transcript · speech_end (+ correlation_id)
     │
-    ▼
-tts.py          — reads the response aloud (pyttsx3)
+    ├──► stdout JSONL   — pipeable event stream
+    └──► jabfy-core     — POST /act {model, prompt, device_state}
 ```
 
-`main.py` ties all modules together in a continuous loop.
+Each demand carries a `correlation_id` so end-to-end latency can be measured per stage (see jabfy-docs › Performance › Latence).
 
 ---
 
 ## Requirements
 
 - Python 3.10+
-- [Ollama](https://ollama.com) installed and running locally
 - A working microphone
 
----
-
 ## Installation
-
-**1. Clone the repository**
-
-```bash
-git clone git@github.com:jabfy-corp/jabfy-voice.git
-cd jabfy-voice
-```
-
-**2. Install Python dependencies**
 
 ```bash
 pip install -r requirements.txt
 ```
 
-> On Linux, if `pyaudio` fails to install:
-> ```bash
-> sudo apt install portaudio19-dev
-> pip install pyaudio
-> ```
-
-**3. Pull the Ollama model**
+## Run
 
 ```bash
-ollama pull llama3.2
+python -m sttd
 ```
 
-Make sure the Ollama daemon is running:
+The daemon listens continuously — audio capture runs on a dedicated thread so transcription and Core calls never starve the microphone. Every utterance produces a `speech_start` / `transcript` / `speech_end` event sequence on stdout (JSONL). Set `JABFY_STT_CORE_ENABLED=true` to also post transcripts to jabfy-core.
+
+### Monitoring UI (optional)
 
 ```bash
-ollama serve
+JABFY_STT_HTTP_ENABLED=true python -m sttd
 ```
 
----
-
-## Usage
-
-```bash
-python3 main.py
-```
-
-The assistant will start listening immediately. Speak your question — it will stop recording automatically after a moment of silence, transcribe your speech, query Ollama, and read the answer aloud.
-
-Press `Ctrl+C` to exit.
-
----
-
-## File Reference
-
-| File | Role |
-|---|---|
-| `main.py` | Entry point — runs the voice loop |
-| `mic.py` | Records audio from the microphone until silence |
-| `stt.py` | Transcribes audio bytes to text using `faster-whisper` |
-| `llm.py` | Sends transcribed text to Ollama and returns the reply |
-| `tts.py` | Converts the reply to speech using `pyttsx3` |
-| `requirements.txt` | Python dependencies |
+Serves `GET /` and `GET /state` on `127.0.0.1:5000` (the documented "Suivi de la voix" contract). Read-only.
 
 ---
 
 ## Configuration
 
-### Change the Ollama model
+| Variable | Default | Role |
+|---|---|---|
+| `JABFY_STT_MODEL` | `base` | Whisper size — `base` or `small` pending the WER measurement (ADR-0008) |
+| `JABFY_STT_LANGUAGE` | `fr` | Forced transcription language |
+| `JABFY_STT_DEVICE` / `JABFY_STT_COMPUTE_TYPE` | `cpu` / `int8` | Inference backend |
+| `JABFY_STT_SILENCE_THRESHOLD` | `500` | RMS level that counts as speech |
+| `JABFY_STT_SILENCE_MS` | `1500` | Quiet time that ends an utterance |
+| `JABFY_STT_MAX_UTTERANCE_S` | `30` | Hard cap per utterance |
+| `JABFY_STT_STDOUT_EVENTS` | `true` | Emit JSONL events on stdout |
+| `JABFY_STT_CORE_ENABLED` | `false` | POST transcripts to jabfy-core |
+| `JABFY_STT_CORE_URL` | `http://localhost:8000` | jabfy-core base URL (HTTP; use HTTPS on a network) |
+| `JABFY_STT_CORE_PATH` | `/act` | Core endpoint receiving transcripts |
+| `JABFY_STT_CORE_MODEL` | `llama3.2` | Model name sent in Core's ActionRequest |
+| `JABFY_STT_HTTP_ENABLED` | `false` | Enable the monitoring UI |
+| `JABFY_STT_HTTP_HOST` / `JABFY_STT_HTTP_PORT` | `127.0.0.1` / `5000` | UI bind address |
 
-Edit `llm.py`, line 3:
+## Events
 
-```python
-MODEL = "llama3.2"  # replace with any model pulled via ollama
+```json
+{"type": "speech_start", "correlation_id": "f2a1...", "timestamp": 1733..., "source": "jabfy-stt", "payload": {}}
+{"type": "transcript", "correlation_id": "f2a1...", "payload": {"text": "Allume le salon", "duration_s": 1.92, "stt_ms": 480.2}}
+{"type": "speech_end",  "correlation_id": "f2a1...", "payload": {"duration_s": 1.92}}
 ```
 
-Any model available via `ollama list` can be used (e.g. `mistral`, `llama3.1:8b`, `gemma3`).
-
-### Change the transcription language
-
-Edit `stt.py`, line 13:
-
-```python
-segments, _ = model.transcribe(io.BytesIO(audio_bytes), language="fr")
-```
-
-Replace `"fr"` with any [Whisper-supported language code](https://github.com/openai/whisper#available-models-and-languages).
-
-### Change the speech rate
-
-Edit `tts.py`, line 10:
-
-```python
-_engine.setProperty("rate", 160)  # words per minute
-```
-
-### Adjust silence detection sensitivity
-
-Edit `mic.py`:
-
-```python
-SILENCE_THRESHOLD = 500   # lower = more sensitive
-SILENCE_CHUNKS = 30       # number of silent chunks before stopping (~1.9s)
-```
+`stt_ms` is the `t_stt` measurement point from jabfy-docs › Performance › Latence.
 
 ---
 
-## Dependencies
+## Tests and WER
 
-| Package | Purpose |
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The WER harness implements the protocol from jabfy-docs › Performance › WER: record the WAVs listed in `tests/data/phrases.json`, then:
+
+```bash
+python scripts/wer.py --model base
+python scripts/wer.py --model small
+```
+
+## File Reference
+
+| File | Role |
 |---|---|
-| `faster-whisper` | Local speech-to-text transcription |
-| `pyaudio` | Microphone input stream |
-| `ollama` | Python client for the Ollama API |
-| `pyttsx3` | Local text-to-speech engine |
-
----
+| `sttd/daemon.py` | Listener loop tying capture → engine → emitters |
+| `sttd/capture.py` | `UtteranceDetector` (pure logic) + `SoundDeviceCapture` + `CaptureThread` |
+| `sttd/engine.py` | `SttEngine` protocol + `FasterWhisperEngine` |
+| `sttd/events.py` | Event schema + correlation ids |
+| `sttd/emit.py` | JSONL stdout + Core HTTP emitters |
+| `sttd/state.py` | Shared daemon state |
+| `sttd/server.py` | Monitoring UI (`GET /state` contract) |
+| `sttd/config.py` | Environment configuration |
+| `scripts/wer.py` | WER measurement harness |
 
 ## Responsibilities in the Jabfy ecosystem
 
-This package is responsible for:
-
-- Wake word detection *(planned)*
-- Microphone stream capture
+- Wake word detection *(planned — openWakeWord, per veille › wake-word)*
+- Microphone stream capture and utterance boundary detection
 - Speech-to-text transcription
-- Feeding transcribed text to `jabfy-core` *(planned)*
-
----
+- Feeding transcribed text to jabfy-core
 
 ## Contributing
 
