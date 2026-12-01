@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>jabfy-voice</title>
+  <title>jabfy-stt</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -44,8 +44,7 @@
     }
 
     header .dot.listening { background: #f472b6; animation: pulse 1s infinite; }
-    header .dot.thinking  { background: #facc15; animation: pulse 0.6s infinite; }
-    header .dot.speaking  { background: #60a5fa; animation: pulse 0.8s infinite; }
+    header .dot.transcribing { background: #facc15; animation: pulse 0.6s infinite; }
 
     @keyframes pulse {
       0%, 100% { opacity: 1; }
@@ -155,7 +154,7 @@
 
   <header>
     <div class="dot" id="dot"></div>
-    <h1>jabfy-voice</h1>
+    <h1>jabfy-stt</h1>
     <span id="status-label">idle</span>
   </header>
 
@@ -178,10 +177,9 @@
     let lastCount = 0;
 
     const statusMessages = {
-      idle:      'En attente...',
-      listening: 'Écoute en cours...',
-      thinking:  'Traitement en cours...',
-      speaking:  'Réponse en cours...',
+      idle:         'En attente...',
+      listening:    'Écoute en cours...',
+      transcribing: 'Transcription en cours...',
     };
 
     function renderMessages(messages) {
@@ -190,7 +188,7 @@
       newMsgs.forEach(m => {
         const div = document.createElement('div');
         div.className = `msg ${m.role}`;
-        div.innerHTML = `<div class="label">${m.role === 'user' ? 'Vous' : 'Assistant'}</div>${escapeHtml(m.text)}`;
+        div.innerHTML = `<div class="label">Vous</div>${escapeHtml(m.text)}`;
         chat.appendChild(div);
       });
       lastCount = messages.length;

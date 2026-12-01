@@ -1,0 +1,13 @@
+{
+  "description": "Reference phrase set for WER measurement (Performance > WER). Each entry maps a WAV file in this directory to its reference transcription. Audio files are not committed; record them per the protocol in jabfy-docs.",
+  "phrases": {
+    "phrase-01.wav": "Allume le salon",
+    "phrase-02.wav": "Éteins la lumière de la cuisine",
+    "phrase-03.wav": "Mets le chauffage à 21 degrés",
+    "phrase-04.wav": "Ferme les volets de la chambre",
+    "phrase-05.wav": "Ouvre le portail",
+    "phrase-06.wav": "Quelle température fait-il dans le salon",
+    "phrase-07.wav": "Baisse le store du bureau de moitié",
+    "phrase-08.wav": "Allume la télévision du salon"
+  }
+}
